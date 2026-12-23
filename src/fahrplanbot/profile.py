@@ -17,10 +17,11 @@ from fahrplanbot.texts import Lang
 
 PHOTO = Path("assets/profile.jpg")
 MAX_SHORT = 120  # Telegram's limit
+SOURCE = "github.com/jn-frdn/fahrplan-telegram"
 SHORT: dict[Lang, str] = {  # on the profile page and in shared links
-    "de": "🚆 Bus und Bahn in ganz Deutschland, mit Karte, Erinnerung und Abfahrten. Hobbyprojekt.",
-    "en": "🚆 Buses and trains across Germany, with maps, reminders and departures. Hobby project.",
-    "el": "🚆 Λεωφορεία και τρένα σε όλη τη Γερμανία, με χάρτη, υπενθυμίσεις και αναχωρήσεις.",
+    "de": f"🚆 Bus und Bahn in ganz Deutschland, mit Karte und Erinnerungen. Hobbyprojekt.\n{SOURCE}",
+    "en": f"🚆 Buses and trains across Germany, with maps and reminders. Hobby project.\n{SOURCE}",
+    "el": f"🚆 Λεωφορεία και τρένα σε όλη τη Γερμανία, με χάρτη και υπενθυμίσεις.\n{SOURCE}",
 }
 
 
