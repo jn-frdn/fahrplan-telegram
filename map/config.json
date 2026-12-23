@@ -1,0 +1,45 @@
+{
+  "options": {
+    "paths": {
+      "root": "/map",
+      "fonts": "fonts",
+      "sprites": "sprites",
+      "styles": "styles",
+      "icons": "icons",
+      "pmtiles": "/tiles"
+    },
+    "maxScaleFactor": 2,
+    "maxSize": 1400,
+    "minRendererPoolSizes": [
+      0,
+      1
+    ],
+    "maxRendererPoolSizes": [
+      1,
+      2
+    ],
+    "frontPage": false,
+    "allowInlineMarkerImages": true,
+    "staticAttributionText": "© OpenStreetMap · Protomaps",
+    "formatOptions": {
+      "jpeg": {
+        "quality": 90
+      }
+    }
+  },
+  "styles": {
+    "light": {
+      "style": "light.json",
+      "serve_data": false
+    },
+    "dark": {
+      "style": "dark.json",
+      "serve_data": false
+    }
+  },
+  "data": {
+    "germany": {
+      "pmtiles": "germany.pmtiles"
+    }
+  }
+}

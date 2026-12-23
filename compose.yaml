@@ -1,0 +1,67 @@
+# The Fahrplan bot as a Docker stack: `docker compose up -d --build`.
+# No ports: it only talks outward (Telegram long polling, the two timetable servers,
+# Google's short-link service). State (SQLite) in the state folder; secrets in .env,
+# mounted read-only and never baked into the image.
+# Your own changes go into compose.override.yaml, which docker compose reads on its own.
+name: fahrplan-bot
+
+services:
+  bot:
+    image: fahrplan-bot:latest
+    build: .
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    environment:
+      STATE_DIR: /state
+      # mullvad: timetable requests go through Mullvad's SOCKS5 proxies (src/fahrplanbot/proxies.py).
+      # Both services then need the network of a container with a Mullvad tunnel, e.g. gluetun:
+      # network_mode: container:<its name>
+      PROXIES: "off"
+      ACCESS: allowlist  # only people the admin allows; public: anyone may use the bot
+      ENV_FILE: /app/.env
+      MAP_URL: http://127.0.0.1:8090  # the map service below (same network)
+    volumes:
+      - ./.env:/app/.env:ro
+      - ${FAHRPLAN_BOT_STATE:-${HOME}/.local/state/fahrplan-bot}:/state
+    logging:
+      driver: local
+
+  # Draws the route maps (map/config.json) from the Germany tiles (README.md). Listens on
+  # 127.0.0.1 inside the bot's network only. Its log
+  # format leaves out the request, which would be a person's trip. It keeps germany.pmtiles open:
+  # restart it after replacing that file.
+  map:
+    image: maptiler/tileserver-gl:v5.8.0
+    command:
+      - --config=/map/config.json
+      - --bind=127.0.0.1
+      - --port=8090
+      - --silent
+      - --no-cors
+      - "--log_format=:method :status :response-time ms"
+    user: "1000:1000"
+    restart: unless-stopped
+    network_mode: service:bot
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cpus: 2
+    mem_limit: 1g
+    volumes:
+      - ./map:/map:ro
+      - ${FAHRPLAN_TILES:-${HOME}/.local/state/fahrplan/tiles}:/tiles:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8090/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 60s
+      timeout: 5s
+      start_period: 20s
+    logging:
+      driver: local

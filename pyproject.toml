@@ -1,0 +1,43 @@
+[project]
+name = "fahrplanbot"
+version = "1.0.0"
+description = "A Telegram trip planner for all of Germany (EFA: NWL and NVBW)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx[socks]>=0.28",
+]
+
+[project.scripts]
+fahrplanbot = "fahrplanbot.cli:main"
+
+[dependency-groups]
+dev = ["mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
+tools = [
+    "mapbox-vector-tile>=2.3.0",
+    "pmtiles>=3.8.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "S"]
+ignore = ["PLR2004", "PLR0913", "RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S311", "PLR2004"]
+"src/fahrplanbot/pois.py" = ["SIM905"]
+"tools/*" = ["PLR0912", "PLR0915", "SIM905"]
+
+[tool.mypy]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
