@@ -39,6 +39,7 @@ BASES: dict[Backend, str] = {
     "bw": "https://www.efa-bw.de/nvbw/",
 }
 USER_AGENT = "fahrplan-bot (hobby trip planner)"
+EFA_WORKERS = 40  # two per place search, for all of the bot's workers at once
 TIMEOUT = 20.0  # seconds
 BW_TRIP_TIMEOUT = 90.0  # NVBW plans across Germany; Stuttgart-Bielefeld D-Ticket only: 37-50 s
 SECOND_SEARCH_TIMEOUT = 4.0  # NVBW's part of a place search
@@ -343,7 +344,7 @@ class EfaClient(HttpClient):
         self._http = httpx.Client(
             timeout=TIMEOUT, headers={"User-Agent": USER_AGENT}, transport=transport
         )
-        self._pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="efa")
+        self._pool = ThreadPoolExecutor(max_workers=EFA_WORKERS, thread_name_prefix="efa")
 
     def close(self) -> None:
         self._pool.shutdown(wait=False)

@@ -7,4 +7,10 @@ __pycache__/
 .ruff_cache/
 dist/
 state/
+
+# one server's own settings and notes
 compose.override.yaml
+AGENTS.md
+tools/check_private.py
+tools/update_map.sh
+tools/systemd/

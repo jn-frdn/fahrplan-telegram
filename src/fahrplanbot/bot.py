@@ -68,7 +68,7 @@ from fahrplanbot.trip_planner import DT_KEY, MAP_KEY, TRIP_KEY, TripPlanner, Tri
 
 log = logging.getLogger(__name__)
 
-WORKERS = 8
+WORKERS = 16  # mostly waiting for the timetable servers: up to a minute for a long trip
 LIVE_WORKERS = 4  # for searches while typing, so those never hold up anything else
 MAX_WAITING = 3  # one person's updates in work or waiting, so nobody takes all the workers
 # Telegram unreachable this long: exit, so Docker restarts the bot. Sharing gluetun's network,
