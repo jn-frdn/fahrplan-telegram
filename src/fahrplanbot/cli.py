@@ -11,10 +11,12 @@ from fahrplanbot.maps_link import ShortLinks
 from fahrplanbot.pois import open_index
 from fahrplanbot.proxies import LIST_URL, ProxyPool, RotatingTransport, keep_fresh
 from fahrplanbot.route_map import MapRenderer
+from fahrplanbot.service import ServiceClient
 from fahrplanbot.store import Store
 from fahrplanbot.telegram import TelegramClient
 from fahrplanbot.transit import BERLIN, EfaClient
 from fahrplanbot.trip_planner import TripSetup
+from fahrplanbot.versions import VERSIONS
 
 
 def env_file(path: Path) -> dict[str, str]:
@@ -46,6 +48,11 @@ def main() -> int:
     if proxies not in {"off", "mullvad"}:
         print("PROXIES must be off or mullvad.", file=sys.stderr)
         return 2
+    service_socket = settings.get("SERVICE_SOCKET", "")
+    standard = next((v for v in VERSIONS if v == settings.get("TIMETABLE", "efa")), None)
+    if standard is None or (standard == "service" and not service_socket):
+        print("TIMETABLE must be efa, or service with a SERVICE_SOCKET.", file=sys.stderr)
+        return 2
     state = Path(settings.get("STATE_DIR", "state"))
     state.mkdir(parents=True, exist_ok=True)
     store = Store(state / "bot.sqlite3")
@@ -55,6 +62,7 @@ def main() -> int:
         keep_fresh(pool, settings.get("SOCKS_LIST_URL", LIST_URL), state / "socks-list.txt")
         transport = RotatingTransport(pool)
     with TelegramClient(token) as telegram, EfaClient(transport) as efa:
+        service = ServiceClient(service_socket) if service_socket else None
         links = ShortLinks()
         map_url = settings.get("MAP_URL", "")  # the renderer (compose service "map")
         maps = MapRenderer(map_url) if map_url else None
@@ -63,16 +71,19 @@ def main() -> int:
             bot = Bot(
                 telegram,
                 store,
-                TripSetup(efa, links=links, maps=maps, pois=pois),
+                TripSetup(efa, service, links=links, maps=maps, pois=pois),
                 admin=int(admin),
                 now=lambda: datetime.now(BERLIN),
                 public=access == "public",
+                standard=standard,
                 proxy_area=(lambda: pool.area) if pool is not None else None,
             )
             logging.getLogger(__name__).info("Bot running (%s)", access)
             bot.run()
         finally:
             links.close()
+            if service is not None:
+                service.close()
             if maps is not None:
                 maps.close()
     return 0

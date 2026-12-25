@@ -136,6 +136,7 @@ def make(store: Store, transit: FakeTransit, screen: Screen, clock: Clock, *, us
     setup = TripSetup(transit, links=lambda _: FULL)
     return TripPlanner(
         setup,
+        transit,
         store.person(user),
         store.places(user),
         screen,

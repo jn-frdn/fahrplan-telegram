@@ -60,7 +60,6 @@ from fahrplanbot.transit import (
     NearbyStop,
     Place,
     TransitError,
-    backend_for_trip,
     journey_from_json,
     journey_json,
 )
@@ -102,6 +101,7 @@ class Show(Protocol):
 
 class Planner(Protocol):
     def find_places(self, query: str, near: Place | None = None) -> list[Place]: ...
+    def takes_long(self, origin: Place, destination: Place) -> bool: ...
     def journeys(
         self, origin: Place, destination: Place, arrive_by: datetime, *, dt_only: bool = False
     ) -> list[Journey]: ...
@@ -113,8 +113,12 @@ class Planner(Protocol):
     def ride(self, leg: Leg) -> Leg: ...
     def stops_near(self, place: Place) -> list[NearbyStop]: ...
     def board(
-        self, stop_id: str, after: datetime | None = None, limit: int = 10
+        self, stop: Place, after: datetime | None = None, limit: int = 10
     ) -> list[Departure]: ...
+
+
+class Service(Planner, Protocol):
+    def refresh(self, journey: Journey) -> Journey: ...
 
 
 class Maps(Protocol):
@@ -155,6 +159,7 @@ class Meta(Protocol):
 @dataclass(frozen=True, slots=True)
 class TripSetup:
     transit: Planner
+    service: "Service | None" = None  # the other version (versions.py)
     links: Fetch | None = None  # resolves short maps links; None = only full links
     maps: Maps | None = None  # draws routes; None = no map buttons
     pois: PoiIndex | None = None  # shops and the like; None = only the timetable servers' places
@@ -173,6 +178,7 @@ class TripPlanner:
     def __init__(
         self,
         setup: TripSetup,
+        transit: Planner,
         store: Meta,
         lists: PlaceLists,
         show: Show,
@@ -189,7 +195,7 @@ class TripPlanner:
         self._beside = beside  # sends a plain message next to the screen; None: no 📤
         self._maps = setup.maps
         self._pois = setup.pois
-        self._transit = setup.transit
+        self._transit = transit
         self._links = setup.links
         self._lists = lists
         self._store = store
@@ -691,7 +697,7 @@ class TripPlanner:
         dt_only = self.dt_only
         keyboard = self._results_keyboard(draft, dt_only=dt_only)
         start, goal = _place(origin["place"]), _place(dest["place"])
-        far = backend_for_trip(start, goal) == "bw"
+        far = self._transit.takes_long(start, goal)
         shown = self._show(message_id, self._t("looking_up_far" if far else "looking_up"), None)
         try:
             if start.efa_id == goal.efa_id:

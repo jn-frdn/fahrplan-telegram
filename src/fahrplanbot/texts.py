@@ -151,6 +151,13 @@ EN: dict[str, str] = {
         "Who else sees something:\n"
         "• Telegram carries all messages between you and the bot; its own privacy policy "
         "applies: telegram.org/privacy\n"
+        "{servers}"
+        "The 🗺 maps and the search for shops and other places run on my own server, with data from "
+        "OpenStreetMap; nobody else is asked for them.\n"
+        "\n"
+        "Questions? ogle-dish-observer@duck.com"
+    ),
+    "privacy_efa": (
         "• Your searches, locations and stops go to the timetable servers "
         "westfalenfahrplan.de (NWL) and efa-bw.de (NVBW), and a short maps link goes to "
         "Google to open it. My server sends them, through a VPN (Mullvad), without your "
@@ -158,11 +165,26 @@ EN: dict[str, str] = {
         "of your trips.\n"
         "• With 🔎 Search as you type, both already get what you've typed so far, before you pick "
         "a result. I keep the suggestions only in memory, for a short time.\n"
-        "The 🗺 maps and the search for shops and other places run on my own server, with data from "
-        "OpenStreetMap; nobody else is asked for them.\n"
-        "\n"
-        "Questions? ogle-dish-observer@duck.com"
     ),
+    "privacy_service": (
+        "• Your searches, locations and stops go to the timetable service on my own server. It "
+        "plans trips itself. For places, stops near you and live times it asks "
+        "westfalenfahrplan.de (NWL), vvo-online.de (VVO) and efa-bw.de (NVBW), and for the rest "
+        "too if it finds nothing itself. They get what the question needs, such as the text or "
+        "a stop, through a VPN (Mullvad), without your name, Telegram ID or IP address. A short "
+        "maps link goes to Google to open it. For 🔔 and 📆 my server also asks on its own, at the "
+        "times of your trips.\n"
+        "• With 🔎 Search as you type, they already get what you've typed so far, before you pick "
+        "a result. Suggestions and other answers stay only in memory: here briefly, "
+        "in the service for up to an hour or until newer ones replace them, without a link to "
+        "you.\n"
+    ),
+    "version": "🧪 Version: {x}",
+    "version_efa": "old (NWL and NVBW)",
+    "version_service": "new (own timetable service)",
+    "version_efa_button": "🧪 Switch to the new version",
+    "version_service_button": "🧪 Switch to the old version",
+    "change_missed": "⚠️ You'll probably miss this change:",
     "privacy_private": (
         "🔒 While this bot is private, your Telegram ID, your access and the day you last "
         "used it stay on the allow list when your data is deleted."
@@ -441,6 +463,13 @@ DE: dict[str, str] = {
         "Wer sonst etwas sieht:\n"
         "• Telegram überträgt alle Nachrichten zwischen dir und dem Bot; dafür gilt die "
         "Datenschutzerklärung von Telegram: telegram.org/privacy\n"
+        "{servers}"
+        "Die 🗺 Karten und die Suche nach Läden und anderen Orten laufen auf meinem eigenen Server, "
+        "mit Daten von OpenStreetMap; dafür wird niemand sonst gefragt.\n"
+        "\n"
+        "Fragen? ogle-dish-observer@duck.com"
+    ),
+    "privacy_efa": (
         "• Deine Suchen, Standorte und Haltestellen gehen an die Fahrplanserver "
         "westfalenfahrplan.de (NWL) und efa-bw.de (NVBW), ein kurzer Maps-Link zum Öffnen "
         "an Google. Mein Server schickt sie über ein VPN (Mullvad), ohne deinen Namen, "
@@ -448,11 +477,27 @@ DE: dict[str, str] = {
         "nach, zu den Zeiten deiner Fahrten.\n"
         "• Bei 🔎 Suche mit Vorschlägen bekommen beide schon beim Tippen, was du bis dahin "
         "geschrieben hast. Die Vorschläge bleiben nur kurz im Arbeitsspeicher.\n"
-        "Die 🗺 Karten und die Suche nach Läden und anderen Orten laufen auf meinem eigenen Server, "
-        "mit Daten von OpenStreetMap; dafür wird niemand sonst gefragt.\n"
-        "\n"
-        "Fragen? ogle-dish-observer@duck.com"
     ),
+    "privacy_service": (
+        "• Deine Suchen, Standorte und Haltestellen gehen an den Fahrplandienst auf meinem eigenen "
+        "Server. Er plant Fahrten selbst. Nach Orten, Haltestellen in deiner Nähe und "
+        "Echtzeitdaten fragt er westfalenfahrplan.de (NWL), vvo-online.de (VVO) und efa-bw.de "
+        "(NVBW), nach allem anderen auch, wenn er selbst nichts findet. Sie bekommen, was die "
+        "Frage braucht, etwa den Text oder eine Haltestelle, über ein VPN (Mullvad), ohne deinen "
+        "Namen, deine Telegram-ID oder deine IP-Adresse. Ein kurzer Maps-Link geht zum Öffnen an "
+        "Google. Für 🔔 und 📆 fragt mein Server auch von selbst nach, zu den Zeiten deiner "
+        "Fahrten.\n"
+        "• Bei 🔎 Suche mit Vorschlägen bekommen sie schon beim Tippen, was du bis dahin "
+        "geschrieben hast. Vorschläge und andere Antworten bleiben nur im "
+        "Arbeitsspeicher: hier kurz, im Fahrplandienst bis zu einer Stunde oder bis neuere sie "
+        "ersetzen, ohne Bezug zu dir.\n"
+    ),
+    "version": "🧪 Version: {x}",
+    "version_efa": "alt (NWL und NVBW)",
+    "version_service": "neu (eigener Fahrplandienst)",
+    "version_efa_button": "🧪 Zur neuen Version wechseln",
+    "version_service_button": "🧪 Zur alten Version wechseln",
+    "change_missed": "⚠️ Diesen Umstieg verpasst du wohl:",
     "privacy_private": (
         "🔒 Solange dieser Bot privat ist, bleiben deine Telegram-ID, deine Freischaltung "
         "und der Tag der letzten Nutzung auf der Freigabeliste, auch wenn deine Daten "
@@ -732,6 +777,13 @@ EL: dict[str, str] = {
         "Ποιος άλλος βλέπει κάτι:\n"
         "• Το Telegram μεταφέρει όλα τα μηνύματα ανάμεσα σε σένα και το bot· ισχύει η δική "
         "του πολιτική απορρήτου: telegram.org/privacy\n"
+        "{servers}"
+        "Οι 🗺 χάρτες και η αναζήτηση για καταστήματα και άλλα μέρη τρέχουν στον δικό μου "
+        "διακομιστή, με δεδομένα από το OpenStreetMap, χωρίς να ρωτηθεί κανείς άλλος.\n"
+        "\n"
+        "Ερωτήσεις; ogle-dish-observer@duck.com"
+    ),
+    "privacy_efa": (
         "• Οι αναζητήσεις, οι τοποθεσίες και οι στάσεις σου πηγαίνουν στους διακομιστές "
         "δρομολογίων westfalenfahrplan.de (NWL) και efa-bw.de (NVBW), και ένας σύντομος "
         "σύνδεσμος χάρτη στη Google για να ανοίξει. Τα στέλνει ο διακομιστής μου μέσω VPN "
@@ -739,11 +791,28 @@ EL: dict[str, str] = {
         "ρωτάει και μόνος του, τις ώρες των διαδρομών σου.\n"
         "• Με το 🔎 Αναζήτηση με προτάσεις, και οι δύο λαμβάνουν ό,τι έχεις γράψει ήδη ενώ "
         "πληκτρολογείς. Οι προτάσεις μένουν μόνο για λίγο στη μνήμη.\n"
-        "Οι 🗺 χάρτες και η αναζήτηση για καταστήματα και άλλα μέρη τρέχουν στον δικό μου "
-        "διακομιστή, με δεδομένα από το OpenStreetMap, χωρίς να ρωτηθεί κανείς άλλος.\n"
-        "\n"
-        "Ερωτήσεις; ogle-dish-observer@duck.com"
     ),
+    "privacy_service": (
+        "• Οι αναζητήσεις, οι τοποθεσίες και οι στάσεις σου πηγαίνουν στην υπηρεσία δρομολογίων "
+        "στον δικό μου διακομιστή. Σχεδιάζει τις διαδρομές μόνη της. Για μέρη, στάσεις κοντά σου "
+        "και ζωντανούς χρόνους ρωτά τις westfalenfahrplan.de (NWL), vvo-online.de (VVO) και "
+        "efa-bw.de (NVBW), και για τα υπόλοιπα επίσης, αν δεν βρει τίποτα η ίδια. Λαμβάνουν ό,τι "
+        "χρειάζεται η ερώτηση, όπως το κείμενο ή μια στάση, μέσω VPN (Mullvad), χωρίς το όνομά "
+        "σου, το "
+        "Telegram ID σου ή τη διεύθυνση IP σου. Ένας σύντομος σύνδεσμος χάρτη πηγαίνει στη Google "
+        "για να ανοίξει. Για 🔔 και 📆 ο διακομιστής μου ρωτάει και μόνος του, τις ώρες των "
+        "διαδρομών σου.\n"
+        "• Με το 🔎 Αναζήτηση με προτάσεις λαμβάνουν ό,τι έχεις γράψει ήδη ενώ πληκτρολογείς. Οι "
+        "προτάσεις και οι άλλες απαντήσεις μένουν μόνο στη μνήμη: εδώ για "
+        "λίγο, στην υπηρεσία έως μία ώρα ή μέχρι να τις αντικαταστήσουν νεότερες, "
+        "χωρίς σύνδεση με εσένα.\n"
+    ),
+    "version": "🧪 Έκδοση: {x}",
+    "version_efa": "παλιά (NWL και NVBW)",
+    "version_service": "νέα (δική μου υπηρεσία δρομολογίων)",
+    "version_efa_button": "🧪 Αλλαγή στη νέα έκδοση",
+    "version_service_button": "🧪 Αλλαγή στην παλιά έκδοση",
+    "change_missed": "⚠️ Μάλλον θα χάσεις αυτή την ανταπόκριση:",
     "privacy_private": (
         "🔒 Όσο αυτό το bot είναι ιδιωτικό, το Telegram ID σου, η έγκρισή σου και η ημέρα "
         "τελευταίας χρήσης μένουν στη λίστα πρόσβασης, ακόμα και όταν διαγράφονται τα "

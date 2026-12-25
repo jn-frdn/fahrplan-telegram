@@ -42,6 +42,10 @@ it were written with AI assistance.
   FlixTrain); remembered per person.
 - **Servers:** westfalenfahrplan.de (NWL) when both ends are in NRW, else efa-bw.de (NVBW,
   all of Germany); searches ask both.
+- **A service of your own (`SERVICE_SOCKET`, optional):** instead of those servers the bot can ask
+  a timetable service over a Unix socket (`service.py`). `TIMETABLE` (`efa` or `service`) says
+  which one everybody has; the admin can switch to the other for themselves in ⚙️ Settings, to
+  try it first (`versions.py`). A reminder stays with the one that found the connection.
 - **Proxies (`PROXIES=mullvad`):** each timetable request goes through a random Mullvad
   SOCKS5 proxy: German ones first; after 5 failures in a row the rest of Europe, then
   anywhere, then the tunnel's own exit; back to Germany after 15 minutes. Needs the bot

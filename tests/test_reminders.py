@@ -58,13 +58,14 @@ class World:
         self.allowed = True
         transit.data, transit.live = trips(), on_time()
         self.runner = Runner(
-            transit,
+            lambda user: transit,
             store,
             self.send,
             lambda user, message: self.released.append(message),
             lang=lambda user: "en",
             allowed=lambda user: self.allowed,
             now=clock,
+            ride=transit.ride,
         )
         self.me = Reminders(
             store,

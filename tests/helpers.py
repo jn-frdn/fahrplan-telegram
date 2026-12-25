@@ -122,15 +122,16 @@ class FakeTransit:
             raise TransitError("no such ride")
         return replace(leg, **self.live[leg.line])
 
+    def takes_long(self, origin: Place, destination: Place) -> bool:
+        return False
+
     def stops_near(self, place: Place) -> list[NearbyStop]:
         return self.near
 
-    def board(
-        self, stop_id: str, after: datetime | None = None, limit: int = 10
-    ) -> list[Departure]:
+    def board(self, stop: Place, after: datetime | None = None, limit: int = 10) -> list[Departure]:
         if self.fail:
             raise TransitError("planner down")
-        self.boards.append((stop_id, after, limit))
+        self.boards.append((stop.efa_id, after, limit))
         return [e for e in self.events if after is None or e.planned >= after][:limit]
 
     def find_places(self, query: str, near: Place | None = None) -> list[Place]:

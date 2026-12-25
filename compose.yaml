@@ -25,6 +25,10 @@ services:
       PROXIES: "off"
       ACCESS: allowlist  # only people the admin allows; public: anyone may use the bot
       ENV_FILE: /app/.env
+      # efa: the public timetable servers (transit.py). service: a timetable service of your own
+      # with the interface that service.py describes, over the Unix socket SERVICE_SOCKET. With
+      # a socket, the admin can switch between both in the settings, for themselves only.
+      TIMETABLE: efa
       MAP_URL: http://127.0.0.1:8090  # the map service below (same network)
     volumes:
       - ./.env:/app/.env:ro

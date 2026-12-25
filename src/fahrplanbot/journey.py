@@ -90,6 +90,8 @@ def journey_lines(
         previous = steps[i - 1] if i else None
         following = steps[i + 1] if i + 1 < len(steps) else None
         if step.ride:
+            if step.change_missed:
+                lines.append(tr(lang, "change_missed"))
             if previous is None or previous.kind != "stay":
                 lines.append(_board_line(lang, step, previous))
             if following is None or following.kind != "stay":

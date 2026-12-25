@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 
 BERLIN = ZoneInfo("Europe/Berlin")
 Backend = Literal["nwl", "bw"]
+Finder = Literal["nwl", "bw", "service"]  # service: service.py
 Point = tuple[float, float]  # (lat, lon)
 BASES: dict[Backend, str] = {
     "nwl": "https://www.westfalenfahrplan.de/nwl-efa/",
@@ -44,6 +45,8 @@ TIMEOUT = 20.0  # seconds
 BW_TRIP_TIMEOUT = 90.0  # NVBW plans across Germany; Stuttgart-Bielefeld D-Ticket only: 37-50 s
 SECOND_SEARCH_TIMEOUT = 4.0  # NVBW's part of a place search
 BW_MARK = "bw~"
+# IDs only the service (service.py) understands: VVO's own, DELFI's numbers without a DHID.
+SERVICE_ID = re.compile(r"^(vvo~|\d{12}$)")
 DHID = re.compile(r"^de:(\d{2})\d{3}:")
 NRW_STATE = "05"
 # EFA product classes that aren't a ride.
@@ -138,7 +141,8 @@ class Leg:
     platform_planned: str = ""
     arrival_platform: str = ""
     notices: tuple[Notice, ...] = ()
-    backend: Backend = "nwl"  # who found it: vehicle and trip_code mean nothing to the other
+    backend: Finder = "nwl"  # who found it: vehicle and trip_code mean nothing to the other
+    change_missed: bool = False  # the ride before arrives too late for this one
 
     @property
     def ride(self) -> bool:
@@ -179,6 +183,7 @@ class Leg:
 class Journey:
     legs: tuple[Leg, ...]
     interchanges: int
+    ref: str = ""  # the service finds it again by this
 
     @property
     def departure(self) -> datetime:
@@ -246,6 +251,7 @@ class Departure:
     platform: str  # "" if unknown
     mode: str  # e.g. "Regionalbus"
     cancelled: bool
+    other_stop: str = ""  # leaves from this stop next to the one asked for
 
     @property
     def delay_minutes(self) -> int:
@@ -254,7 +260,7 @@ class Departure:
         return round((self.estimated - self.planned).total_seconds() / 60)
 
 
-def mark_id(backend: Backend, efa_id: str) -> str:
+def mark_id(backend: Finder, efa_id: str) -> str:
     """An ID as a server gave it, marked when only NVBW knows it."""
     if (
         backend != "bw"
@@ -292,6 +298,8 @@ def place_ref(backend: Backend, place: Place) -> tuple[str, str]:
     """(type, name) to name a place to a server: its own ID where that server knows it,
     else its coordinate."""
     efa_id = raw_id(place.efa_id)
+    if SERVICE_ID.match(efa_id):
+        return "coord", f"{place.lon:.5f}:{place.lat:.5f}{COORD_SUFFIX}"
     marked = place.efa_id.startswith(BW_MARK)
     portable = bool(DHID.match(efa_id)) or efa_id.endswith(COORD_SUFFIX)
     if portable or (backend == "bw") == marked:
@@ -372,6 +380,10 @@ class EfaClient(HttpClient):
         except ValueError as e:
             raise TransitError(f"{endpoint}: invalid JSON") from e
 
+    def takes_long(self, origin: Place, destination: Place) -> bool:
+        """Whether a search can take up to a minute."""
+        return backend_for_trip(origin, destination) == "bw"
+
     def find_place(self, query: str) -> Place:
         """The best match for an address or stop name."""
         found = self.find_places(query)
@@ -448,7 +460,9 @@ class EfaClient(HttpClient):
 
     def ride(self, leg: Leg) -> Leg:
         """The ride with live times and platforms from its vehicle's stop list."""
-        if not (leg.vehicle and leg.trip_code and leg.origin_id and leg.destination_id):
+        if leg.backend == "service" or not (
+            leg.vehicle and leg.trip_code and leg.origin_id and leg.destination_id
+        ):
             raise TransitError("this ride can't be followed")
         local = leg.departure.astimezone(BERLIN)
         params = {
@@ -469,13 +483,13 @@ class EfaClient(HttpClient):
         params = {"type_sf": "coord", "name_sf": name}
         return parse_nearby(self._get("XML_STOPFINDER_REQUEST", params, backend), backend)
 
-    def board(
-        self, stop_id: str, after: datetime | None = None, limit: int = 10
-    ) -> list[Departure]:
+    def board(self, stop: Place, after: datetime | None = None, limit: int = 10) -> list[Departure]:
         """The next departures at a stop (from ``after``, else from now), with live times."""
+        if SERVICE_ID.match(stop.efa_id):
+            raise TransitError("this stop isn't known here, please search for it again")
         params = {
             "type_dm": "stop",
-            "name_dm": raw_id(stop_id),
+            "name_dm": raw_id(stop.efa_id),
             "mode": "direct",
             "useRealtime": "1",  # without it, "estimated" is planned - 1 s
             "limit": str(limit),
@@ -487,7 +501,7 @@ class EfaClient(HttpClient):
                 "itdTime": f"{local:%H%M}",
                 "itdDateTimeDepArr": "dep",
             }
-        return parse_board(self._get("XML_DM_REQUEST", params, backend_for_stop(stop_id)))
+        return parse_board(self._get("XML_DM_REQUEST", params, backend_for_stop(stop.efa_id)))
 
 
 def place_json(place: Place) -> dict[str, Any]:
@@ -520,8 +534,11 @@ def journey_json(journey: Journey) -> dict[str, Any]:
         data = asdict(replace(leg, path=(), transfer=(), notices=()))
         for key in LEG_TIMES:
             data[key] = data[key].isoformat() if data[key] is not None else None
+        if not leg.change_missed:
+            del data["change_missed"]
         legs.append(data)
-    return {"legs": legs, "changes": journey.interchanges}
+    saved = {"legs": legs, "changes": journey.interchanges}
+    return saved | ({"ref": journey.ref} if journey.ref else {})
 
 
 def journey_from_json(data: dict[str, Any]) -> Journey:
@@ -533,7 +550,7 @@ def journey_from_json(data: dict[str, Any]) -> Journey:
         for key in ("origin_coord", "destination_coord"):
             values[key] = tuple(values[key]) if values.get(key) else None
         legs.append(Leg(**values))
-    return Journey(tuple(legs), int(data["changes"]))
+    return Journey(tuple(legs), int(data["changes"]), str(data.get("ref", "")))
 
 
 def parent_stop(stop_id: str) -> str:
@@ -622,7 +639,7 @@ def _platforms(stop: dict[str, Any]) -> tuple[str, str]:
     return now, str(properties.get("plannedPlatformName") or "").strip()
 
 
-def _plain(text: Any) -> str:
+def plain_text(text: Any) -> str:
     """HTML as one line of plain text."""
     return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", str(text or ""))).split())
 
@@ -635,10 +652,10 @@ def parse_notices(infos: Any) -> tuple[Notice, ...]:
         if not isinstance(links, list) or not links or info.get("type") not in NOTICE_TYPES:
             continue
         link = links[0] if isinstance(links[0], dict) else {}
-        title = _plain(link.get("title") or link.get("urlText") or link.get("subtitle"))
+        title = plain_text(link.get("title") or link.get("urlText") or link.get("subtitle"))
         if not title or NOTICE_NOISE.search(title):
             continue
-        text = _plain(link.get("content"))
+        text = plain_text(link.get("content"))
         if len(text) > NOTICE_TEXT:
             text = text[: NOTICE_TEXT - 1].rstrip() + "…"
         url = str(link.get("url") or "")

@@ -155,7 +155,7 @@ class Runner:
 
     def __init__(
         self,
-        transit: Transit,
+        transit: Callable[[int], Transit],  # a person's (versions.py)
         store: Store,
         send: Send,
         release: Callable[[int, int], None],
@@ -164,9 +164,13 @@ class Runner:
         allowed: Callable[[int], bool],
         now: Callable[[], datetime],
         count: Count = ignore,
+        ride: Callable[[Leg], Leg],
+        refresh: Callable[[Journey], Journey] | None = None,
     ) -> None:
         self._count = count
         self._transit = transit
+        self._ride = ride  # for connections the old client found, whatever the person has now
+        self._refresh = refresh  # for connections the service found; None: no service
         self._store = store
         self._send = send
         self._release = release  # an alert whose trip is over: goes with the next screen
@@ -269,13 +273,15 @@ class Runner:
 
     def _look(self, journey: Journey, now: datetime) -> tuple[Journey, bool]:
         """The connection with what's known now, and whether the first ride has live times."""
+        if journey.ref:
+            return self._look_up(journey)
         legs, live = list(journey.legs), False
         first = next((i for i, leg in enumerate(legs) if leg.ride), None)
         for i, leg in enumerate(legs):
             if not leg.ride or leg.arrives < now - DONE_AFTER:
                 continue
             try:
-                new = self._transit.ride(leg)
+                new = self._ride(leg)
             except TransitError as e:
                 log.info("Reminders: a ride couldn't be looked up: %s", e)
                 self._count(FAILED)
@@ -284,6 +290,20 @@ class Runner:
             if i == first:
                 live = new.departure_estimated is not None
         return Journey(tuple(legs), journey.interchanges), live
+
+    def _look_up(self, journey: Journey) -> tuple[Journey, bool]:
+        """The same for one the service found: all of its rides at once."""
+        try:
+            if self._refresh is None:
+                raise TransitError("the service isn't set up any more")
+            new = self._refresh(journey)
+        except TransitError as e:
+            log.info("Reminders: a connection couldn't be looked up: %s", e)
+            self._count(FAILED)
+            return journey, False
+        legs = tuple(updated(a, b) for a, b in zip(journey.legs, new.legs, strict=True))
+        live = bool(new.rides) and new.rides[0].departure_estimated is not None
+        return Journey(legs, journey.interchanges, journey.ref), live
 
     def _reminder(
         self, lang: Lang, data: dict[str, Any], journey: Journey, now: datetime, *, live: bool
@@ -362,7 +382,7 @@ class Runner:
         dest = data["dest"]
         lines = [text, ""]
         try:
-            found = self._transit.departures(
+            found = self._transit(job.user).departures(
                 place_from_json(origin["place"]),
                 place_from_json(dest["place"]),
                 at,
@@ -397,7 +417,7 @@ class Runner:
             return
         name = f"📆 {data['time']} {title(data)}"
         try:
-            today = self._today(data, leave)
+            today = self._today(job.user, data, leave)
         except TransitError as e:
             log.warning("Reminders: a regular trip couldn't be looked up: %s", e)
             self._count(FAILED)
@@ -425,13 +445,13 @@ class Runner:
         if saved is not None and not already:
             self._store.add_job(job.user, TRIP, trip, now.timestamp())
 
-    def _today(self, data: dict[str, Any], leave: datetime) -> Journey | None:
+    def _today(self, user: int, data: dict[str, Any], leave: datetime) -> Journey | None:
         """The regular trip on this day: leaving at its time, else its line close to it."""
         origin, dest = (place_from_json(data[end]["place"]) for end in ("origin", "dest"))
         for start in (leave, leave - SHIFTED):
             found = [
                 j
-                for j in self._transit.departures(origin, dest, start, dt_only=data["dt"])
+                for j in self._transit(user).departures(origin, dest, start, dt_only=data["dt"])
                 if j.departure == leave
                 or (_first_ride(j) == data["line"] and abs(j.departure - leave) <= SHIFTED)
             ]

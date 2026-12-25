@@ -71,7 +71,7 @@ class LiveSearch:
     def __init__(
         self,
         telegram: Telegram,
-        transit: Transit,
+        transit: Callable[[int], Transit],  # a person's (versions.py)
         pois: PoiIndex | None,
         *,
         lang: Callable[[int], Lang],
@@ -157,7 +157,7 @@ class LiveSearch:
                 offer(f"{icon} {label}", spot, title, f"{icon} {where}".strip())
         if len(text) >= MIN_QUERY and self._limits.allow(user):
             saved = {spot["place"]["id"] for spot in offers.values()}
-            found = [p for p in self._search(text, context.near) if p.efa_id not in saved]
+            found = [p for p in self._search(user, text, context.near) if p.efa_id not in saved]
             ours = [p for p in found if is_ours(p)]
             for place in found:
                 icon = "🚏" if place.kind == "stop" else "📍"
@@ -175,14 +175,14 @@ class LiveSearch:
         self._keep(user, offers)
         return results
 
-    def _search(self, text: str, near: Place | None) -> list[Place]:
+    def _search(self, user: int, text: str, near: Place | None) -> list[Place]:
         words = text.split()
         if len(words) > 1 and len(words[-1]) == 1 and words[-1].isalpha():
             text = " ".join(words[:-1])  # "Paderborn h": the servers would look for an "H"
         if self._pois is not None:
             text = self._pois.complete(text, near)
         try:
-            return find_places(self._transit, self._pois, text, near, typing=True)
+            return find_places(self._transit(user), self._pois, text, near, typing=True)
         except TransitError as e:
             log.warning("Live search failed: %s", e)
             return []

@@ -57,7 +57,7 @@ class Boards(Protocol):
     def find_places(self, query: str, near: Place | None = None) -> list[Place]: ...
     def stops_near(self, place: Place) -> list[NearbyStop]: ...
     def board(
-        self, stop_id: str, after: datetime | None = None, limit: int = 10
+        self, stop: Place, after: datetime | None = None, limit: int = 10
     ) -> list[Departure]: ...
 
 
@@ -83,6 +83,8 @@ def departure_line(lang: Lang, d: Departure) -> str:
     late = f" ({d.delay_minutes:+d})" if d.delay_minutes else ""
     icon = mode_icon(d.mode, long_distance=bool(LONG_DISTANCE_NAME.match(d.line)))
     where = f"{icon} {d.line} → {d.direction}"
+    if d.other_stop:
+        where += tr(lang, "board_from", x=d.other_stop)
     if d.cancelled:
         return f"{hm(d.planned)} ❌  {where} · {tr(lang, 'cancelled')}"
     platform = f" · {platform_name(lang, d.platform, d.mode)}" if d.platform else ""
@@ -329,7 +331,7 @@ class DepartureBoard:
         }
         again = [(self._t("update"), "dp:u")]
         try:
-            departures = self._fetch(stop.efa_id, after, set(state["skip"]))
+            departures = self._fetch(stop, after, set(state["skip"]))
         except TransitError as e:
             log.warning("Departures: board failed: %s", e)
             self._count(FAILED)
@@ -363,11 +365,11 @@ class DepartureBoard:
         ]
         self._show(message_id, "\n".join(lines), rows)
 
-    def _fetch(self, stop_id: str, after: datetime | None, skip: set[str]) -> list[Departure]:
+    def _fetch(self, stop: Place, after: datetime | None, skip: set[str]) -> list[Departure]:
         """The board from ``after``, without the departures in ``skip`` (shown already): a busy
         minute with more departures than fit on one board isn't skipped."""
-        found = self._transit.board(stop_id, after, BOARD_SIZE + len(skip))
+        found = self._transit.board(stop, after, BOARD_SIZE + len(skip))
         fresh = [d for d in found if _key(d) not in skip][:BOARD_SIZE]
         if not fresh and found and after is not None:  # all shown already: move on
-            return self._transit.board(stop_id, after + timedelta(minutes=1), BOARD_SIZE)
+            return self._transit.board(stop, after + timedelta(minutes=1), BOARD_SIZE)
         return fresh

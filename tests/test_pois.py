@@ -147,6 +147,7 @@ def planner(
 ) -> TripPlanner:
     return TripPlanner(
         TripSetup(transit, pois=index),
+        transit,
         store.person(1),
         store.places(1),
         screen,

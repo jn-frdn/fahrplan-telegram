@@ -23,7 +23,8 @@ The chat stays short (tidy.py): a new screen deletes the previous one, and what 
 sends is deleted once it's handled. ✅ Allow / 🚫 Block requests stay until answered.
 
 Callback data: ``menu`` (the tiles), ``hp`` help, ``pv`` privacy, ``st`` settings
-(``st:l:<lang>``, ``st:ph`` ask for the number, ``st:dt`` Deutschlandticket only,
+(``st:l:<lang>``, ``st:ph`` ask for the number, ``st:dt`` Deutschlandticket only, ``st:v`` the
+admin switches between the timetable clients, see versions.py,
 ``st:mp`` light or dark maps, ``st:ld`` / ``st:ld:<min>`` how long before leaving to
 remind, ``st:fg`` / ``st:fg:y`` delete my data), ``tp…`` the trip planner
 (trip_planner.py), ``dp…`` departures (departures.py), ``rm…`` / ``rg…`` reminders and
@@ -64,7 +65,8 @@ from fahrplanbot.texts import (
     tr,
 )
 from fahrplanbot.tidy import ALERT, PROMPT, SCREEN, Tidy
-from fahrplanbot.trip_planner import DT_KEY, MAP_KEY, TRIP_KEY, TripPlanner, TripSetup
+from fahrplanbot.trip_planner import DT_KEY, MAP_KEY, TRIP_KEY, Planner, TripPlanner, TripSetup
+from fahrplanbot.versions import VERSION_KEY, Version, Versions
 
 log = logging.getLogger(__name__)
 
@@ -183,12 +185,16 @@ class Bot:
         public: bool = False,
         limits: RateLimit | None = None,
         proxy_area: Callable[[], str] | None = None,
+        standard: Version = "efa",
     ) -> None:
         self._telegram = telegram
         self._store = store
         self._trip = trip
         self._admin = admin
         self._now = now
+        self._versions = Versions[Planner](
+            trip.transit, trip.service, standard=standard, picked=self._picked_version
+        )
         self._public = public
         self._limits = limits or RateLimit()
         self._proxy_area = proxy_area  # for 📊 Stats; None: no proxies
@@ -202,14 +208,14 @@ class Bot:
         self._inline = False  # inline mode is on: show the 🔎 buttons
         self.live = LiveSearch(
             telegram,
-            trip.transit,
+            self._versions.of,
             trip.pois,
             lang=self.lang,
             allowed=self._may_use,
             context=self._live_context,
         )
         self.reminders = Runner(
-            trip.transit,
+            self._versions.of,
             store,
             self._alert,
             self._release,
@@ -217,7 +223,13 @@ class Bot:
             allowed=self._may_use,
             now=now,
             count=self._count,
+            ride=trip.transit.ride,
+            refresh=trip.service.refresh if trip.service is not None else None,
         )
+
+    def _picked_version(self, user: int) -> str | None:
+        """Only the admin may try another version than everybody's."""
+        return self._store.get_meta(user, VERSION_KEY) if user == self._admin else None
 
     # -- running -------------------------------------------------------------------------
 
@@ -488,7 +500,7 @@ class Bot:
         lang = self.lang(user)
         planner = self._planner(user, lang)
         board = DepartureBoard(
-            self._trip.transit,
+            self._versions.of(user),
             self._trip.links,
             self._store.person(user),
             self._store.places(user),
@@ -516,6 +528,7 @@ class Bot:
     def _planner(self, user: int, lang: Lang) -> TripPlanner:
         return TripPlanner(
             self._trip,
+            self._versions.of(user),
             self._store.person(user),
             self._store.places(user),
             lambda message_id, text, keyboard, picture=None: self._show(
@@ -594,7 +607,7 @@ class Bot:
         if command in ("help", "hilfe"):
             self._show(user, None, tr(lang, "help"), [[(tr(lang, "menu"), "menu")]])
         elif command in ("privacy", "datenschutz"):
-            self._show(user, None, self._privacy(lang), [[(tr(lang, "menu"), "menu")]])
+            self._show(user, None, self._privacy(user, lang), [[(tr(lang, "menu"), "menu")]])
         elif command in ("settings", "einstellungen"):
             self._settings(user, None)
         elif command in ("forget", "vergessen"):
@@ -645,14 +658,14 @@ class Bot:
         elif action == "hp":
             self._show(user, message_id, tr(lang, "help"), [menu_row])
         elif action == "pv":
-            self._show(user, message_id, self._privacy(lang), [menu_row])
+            self._show(user, message_id, self._privacy(user, lang), [menu_row])
         else:
             self._menu(user, message_id)
 
     # -- screens -------------------------------------------------------------------------
 
-    def _privacy(self, lang: Lang) -> str:
-        text = tr(lang, "privacy")
+    def _privacy(self, user: int, lang: Lang) -> str:
+        text = tr(lang, "privacy", servers=tr(lang, f"privacy_{self._versions.name(user)}"))
         return text if self._public else f"{text}\n\n{tr(lang, 'privacy_private')}"
 
     def _menu(self, user: int, message_id: int | None) -> None:
@@ -671,11 +684,23 @@ class Bot:
             (tr(lang, "tile_privacy"), "pv"),
         ]
         if user == self._admin:
+            text += self._version_line(user, lang)
             tiles += [(tr(lang, "tile_users"), "ad:ls"), (tr(lang, "tile_stats"), "ad:st")]
         if message_id is not None:
             self._store.delete_meta(user, TRIP_KEY)  # the menu closes an open question
         quick = [(tr(lang, "go_home"), "tp:go:home"), (tr(lang, "go_work"), "tp:go:work")]
         self._show(user, message_id, text, [quick, *grid(tiles)])
+
+    def _version_line(self, user: int, lang: Lang) -> str:
+        """Which version the admin has, if there are two."""
+        if user != self._admin or not self._versions.two:
+            return ""
+        return "\n" + tr(lang, "version", x=tr(lang, f"version_{self._versions.name(user)}"))
+
+    def _switch_version(self, user: int) -> None:
+        if user == self._admin and self._versions.two:
+            other = "efa" if self._versions.name(user) == "service" else "service"
+            self._store.set_meta(user, VERSION_KEY, other)
 
     def _settings(self, user: int, message_id: int | None) -> None:
         lang = self.lang(user)
@@ -691,6 +716,7 @@ class Bot:
                 tr(lang, "r_lead", n=self._lead(user)),
             )
         )
+        text += self._version_line(user, lang)
         languages = [
             (f"{name} ✅" if code == lang else name, f"st:l:{code}")
             for code, name in LANG_NAMES.items()
@@ -706,6 +732,9 @@ class Bot:
             [(tr(lang, "edit_favourites"), "tp:fv"), (tr(lang, "forget_button"), "st:fg")],
             [(tr(lang, "menu"), "menu")],
         ]
+        if user == self._admin and self._versions.two:
+            now = self._versions.name(user)
+            rows.insert(-1, [(tr(lang, f"version_{now}_button"), "st:v")])
         self._show(user, message_id, text, rows)
 
     def _lead(self, user: int) -> int:
@@ -733,6 +762,8 @@ class Bot:
             self._store.set_meta(user, LANG_KEY, arg)
             self._store.set_meta(user, ASKED_KEY, "1")
             self._tidy.clear(user, PROMPT)  # answered here instead
+        elif action == "v":
+            self._switch_version(user)
         elif action == "ph":
             self._ask_language(user)
             return

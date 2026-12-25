@@ -139,7 +139,7 @@ def search(
 ) -> LiveSearch:
     return LiveSearch(
         telegram,
-        transit,
+        lambda _: transit,
         None,
         lang=lambda _: "en",
         allowed=lambda _: True,
